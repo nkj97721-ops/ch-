@@ -8,12 +8,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pagegate-202612151241-${{ github.ref }}
+  group: pagegate-202612151241-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   assemble:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
