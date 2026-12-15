@@ -1,54 +1,41 @@
-# FrameDimmer
+# PageGate-202612151157
 
-Android global high-luminance / flash protection prototype.
+A lightweight Android app that temporarily lowers system brightness while a newly opened app window is changing, then restores the exact previous brightness after the accessibility window events become quiet.
 
-## What it does
+## New mechanism
 
-1. Requests the user's MediaProjection consent for screen capture.
-2. Mirrors the display into a quarter-resolution RGBA ImageReader.
-3. Samples at most about 8 frames per second and checks the proportion of sampled pixels whose luma is at least 230/255.
-4. When at least 6% of sampled pixels are very bright, switches system brightness to manual and writes level 1.
-5. After five consecutive sampled frames fall below the trigger, restores the exact brightness value and mode saved before intervention.
-6. Restores brightness on screen-off, projection stop, and normal service teardown. The original brightness snapshot is persisted before dimming; if the process is killed, the app retries restoration on next launch or device boot (provided Modify system settings is still granted).
+This rewrite removes MediaProjection, ImageReader, screenshot analysis, image thresholds, and the screen-capture foreground service.
 
-Direct system-brightness control is used instead of a full-screen overlay to avoid an extra compositing layer.
+It uses an Android AccessibilityService to listen only for:
+- window state changes;
+- system window changes;
+- window content changes.
 
-## Critical Android limitation
+It does not read accessibility node trees or page text, capture screenshots, or upload screen data.
 
-This is best-effort, not a pre-display safety barrier. MediaProjection delivers frames asynchronously after they enter Android's capture pipeline. A third-party app cannot inspect and alter a frame before SurfaceFlinger presents that same frame, so a bright first frame may already have appeared before this app reacts. DRM and secure surfaces may be black or unavailable in the capture.
+## Runtime behavior
 
-If Android kills the process abruptly, no app-level callback can guarantee restoration. Normal stop paths restore brightness, but this prototype is not a safety-certified screen-flash mitigation tool.
+1. When a non-launcher app window appears or changes, save the original brightness value and mode.
+2. Switch to manual brightness and set the value to 1/255.
+3. When no relevant window/content event arrives for 850 ms, restore the saved brightness value and mode.
+4. A 6-second maximum dim interval prevents a page with continuous updates from keeping brightness at minimum indefinitely.
+5. Screen-off, service interruption/destruction, app launch, or device reboot also attempts restoration.
+
+## Important limitations
+
+Android does not provide a universal "every app has fully finished loading" callback. Accessibility events describe UI/window changes, not completion of an app's network requests or internal rendering work. This implementation therefore treats 850 ms without relevant events as "the page appears temporarily stable"; it is a heuristic.
+
+The accessibility callback is delivered after a UI/window change. It cannot guarantee lowering brightness before the first frame of the newly opened app is displayed.
+
+Some games, video surfaces, canvas/custom-rendered screens, secure content, or apps that expose little accessibility information may not generate useful events. For those screens, page stability may not be detected accurately.
+
+The service requires the user to enable it manually in Android Accessibility settings and separately grant Modify system settings. This prototype is intended for personal sideload testing, not as a claim of universal or pre-display protection.
 
 ## Build
 
-- Android Studio / Gradle
 - JDK 17
 - Android SDK 35
+- Gradle 8.9
 - Minimum Android 10 (API 29)
 
-Open the project in Android Studio and build the app debug variant.
-
-## First run
-
-1. Grant Modify system settings.
-2. Tap Enable global monitoring and approve Android's screen-capture prompt.
-3. Keep the persistent foreground-service notification while monitoring.
-4. Tap Stop monitoring and restore brightness to stop.
-
-## Initial detector parameters
-
-- Capture dimensions: one quarter of physical display width and height.
-- Sampling interval: 120 ms (maximum ~8.3 sampled frames/second).
-- Bright-pixel luma threshold: 230/255.
-- Trigger ratio: 6% of sampled pixels.
-- Restore hysteresis: 5 consecutive clear samples.
-- Dim level: 1/255.
-
-These are initial defaults, not calibrated thresholds. Different panels, OEM display pipelines, HDR content, and adaptive-brightness behavior require device testing.
-
-## Known limitations / next work
-
-- No Shizuku backend yet; direct WRITE_SETTINGS permission is used.
-- If Android kills the process abruptly, brightness may remain dim until the next app launch or reboot recovery receiver runs. No third-party app can guarantee recovery while its process is dead.
-- The broad-area threshold may miss small flashes and may react to bright static interfaces.
-- Add configurable thresholds and diagnostic telemetry after testing on the target device.
+GitHub Actions builds the debug APK and uploads it as `pagegate-202612151157-debug`.
