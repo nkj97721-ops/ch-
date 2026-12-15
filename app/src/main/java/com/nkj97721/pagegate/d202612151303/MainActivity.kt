@@ -180,18 +180,18 @@ class MainActivity : Activity() {
         status.text = buildString {
             append("应用前台事件访问：")
             append(if (usage) "已授权" else "未授权")
-            append("\\n修改系统亮度：")
+            append("\n修改系统亮度：")
             append(if (write) "已授权" else "未授权")
-            append("\\n显示其他 APP 上层悬浮按键：")
+            append("\n显示其他 APP 上层悬浮按键：")
             append(if (overlay) "已授权" else "未授权")
-            append("\\n自动监听：")
+            append("\n自动监听：")
             append(if (running) "运行中" else "未启动")
             if (lastPackage.isNotBlank()) {
-                append("\\n最近识别到：")
+                append("\n最近识别到：")
                 append(lastPackage)
             }
             if (error.isNotBlank()) {
-                append("\\n状态：")
+                append("\n状态：")
                 append(error)
             }
         }
