@@ -168,7 +168,7 @@ class AppMonitorService : Service() {
                         if (type != UsageEvents.Event.ACTIVITY_RESUMED &&
                             type != UsageEvents.Event.MOVE_TO_FOREGROUND) continue
                         val foregroundPackage = event.packageName ?: continue
-                        val fingerprint = "\${event.timeStamp}|$foregroundPackage|\${event.className.orEmpty()}|$type"
+                        val fingerprint = event.timeStamp.toString() + "|" + foregroundPackage + "|" + (event.className ?: "") + "|" + type
                         if (!seenEvents.add(fingerprint)) continue
                         if (seenEvents.size > 512) {
                             val iterator = seenEvents.iterator()
