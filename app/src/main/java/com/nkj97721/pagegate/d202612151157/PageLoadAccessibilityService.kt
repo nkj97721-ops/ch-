@@ -26,6 +26,7 @@ class PageLoadAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var homePackage: String? = null
     private var activePackage: String? = null
+    private var lastSettledPackage: String? = null
     private var dimStartedAt = 0L
     private var dimmed = false
 
@@ -83,8 +84,10 @@ class PageLoadAccessibilityService : AccessibilityService() {
             }
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (dimmed && eventPackage == activePackage) {
-                    scheduleQuietRestore()
+                when {
+                    dimmed && eventPackage == activePackage -> scheduleQuietRestore()
+                    dimmed && eventPackage != activePackage -> beginOrContinuePageCycle(eventPackage)
+                    !dimmed && eventPackage != lastSettledPackage -> beginOrContinuePageCycle(eventPackage)
                 }
             }
         }
@@ -117,6 +120,7 @@ class PageLoadAccessibilityService : AccessibilityService() {
     private fun restoreCycle() {
         mainHandler.removeCallbacks(restoreAfterQuiet)
         mainHandler.removeCallbacks(restoreAfterMaximum)
+        if (activePackage != null) lastSettledPackage = activePackage
         BrightnessController.restore(this)
         dimmed = false
         activePackage = null
