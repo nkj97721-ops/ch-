@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         root.addView(title)
 
         val description = TextView(this).apply {
-            text = "监听所有应用的窗口状态变化（不按系统/第三方分类）。打开其他 APP 时尝试把屏幕亮度降到最低；当前 APP 的页面内容连续 850ms 没有变化后恢复原亮度。桌面、系统界面和输入法不作为页面处理对象。\\n\\n这是一种页面稳定判断，不代表 APP 内部网络加载已完成。单次降亮最长 6 秒，避免亮度长时间停留在最低。"
+            text = "监听所有应用的窗口状态变化（不按系统/第三方分类）。打开其他 APP 时尝试把屏幕亮度降到最低；当前 APP 的页面内容连续 850ms 没有变化后恢复原亮度。桌面、系统界面和输入法不作为页面处理对象。\n\n这是一种页面稳定判断，不代表 APP 内部网络加载已完成。单次降亮最长 6 秒，避免亮度长时间停留在最低。"
             textSize = 15f
             setTextColor(Color.LTGRAY)
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -112,11 +112,11 @@ class MainActivity : Activity() {
         status.text = buildString {
             append("无障碍服务：")
             append(if (accessibilityEnabled) "已启用" else "未启用")
-            append("\\n修改系统亮度：")
+            append("\n修改系统亮度：")
             append(if (writeEnabled) "已授权" else "未授权")
-            append("\\n自动恢复记录：")
+            append("\n自动恢复记录：")
             append(if (BrightnessController.hasPendingRestore(this@MainActivity)) "存在" else "无")
-            append("\\n\\n")
+            append("\n\n")
             append(
                 if (accessibilityEnabled && writeEnabled) {
                     "已具备运行条件"
