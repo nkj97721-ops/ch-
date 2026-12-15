@@ -1,18 +1,9 @@
-# PageGate-202612151241
+# PageGate-202612151354
 
-This build replaces EventLog tag parsing with Android's documented UsageStatsManager queryEvents API.
+本版本仅对第三方应用降低屏幕亮度。PageGate 自身、Android 系统应用和桌面不降低亮度；从第三方应用切换到系统应用、桌面或 PageGate 时自动恢复原亮度与原亮度模式。
 
-Run these ADB commands after installing:
+恢复亮度悬浮按键扩大一倍，固定显示在屏幕正中央。第三方应用之间切换时保持低亮度，按键持续可见，点击按键可手动恢复。
 
-\`\`\`sh
-pm grant com.nkj97721.pagegate.d202612151241 android.permission.PACKAGE_USAGE_STATS
-appops set com.nkj97721.pagegate.d202612151241 GET_USAGE_STATS allow
-appops set com.nkj97721.pagegate.d202612151241 WRITE_SETTINGS allow
-appops set com.nkj97721.pagegate.d202612151241 SYSTEM_ALERT_WINDOW allow
-\`\`\`
+首次安装后执行应用界面中“复制 ADB 授权命令”复制的命令，再启动自动监听。前台识别同时使用 UsageStatsManager 前台事件和最近使用记录作为备用识别路径。
 
-Then open PageGate and tap "启动自动监听".
-
-The monitor queries foreground activity-resume events every 120 ms with a 5-second overlap. It ignores PageGate, the current launcher and System UI. On the first other-app resume it saves the original brightness and mode, sets brightness to 1/255, and shows the floating restore button. It does not automatically restore on app switches. Screen-off and explicit stop are safety restore paths.
-
-PACKAGE_USAGE_STATS is a special development/app-op permission. Android documents UsageStatsManager.queryEvents as requiring this permission. The app does not become ADB shell and does not read logcat, screenshots or page text.
+权限用途：读取应用前台切换信息、修改系统亮度、显示悬浮按键。不会读取截图、页面文字或 logcat。

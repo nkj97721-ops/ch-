@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151241
+package com.nkj97721.pagegate.d202612151354
 
 import android.content.Context
 import android.provider.Settings

@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151241
+package com.nkj97721.pagegate.d202612151354
 
 import android.Manifest
 import android.app.Activity
@@ -34,13 +34,13 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
         }
         root.addView(TextView(this).apply {
-            text = "PageGate-202612151241"
+            text = "PageGate-202612151354"
             textSize = 24f
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(18))
         })
         root.addView(TextView(this).apply {
-            text = "打开其他 APP 时自动降低亮度。悬浮的“恢复亮度”按钮由你决定何时恢复；恢复成功后按钮消失。"
+            text = "仅第三方 APP 自动降低亮度。系统 APP 和 PageGate 不降低亮度；离开第三方 APP 切回系统 APP 或 PageGate 时自动恢复。恢复按键放在屏幕正中间，尺寸扩大一倍。"
             textSize = 15f
             setTextColor(Color.LTGRAY)
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         root.addView(actionButton("停止监听并恢复亮度") { stopMonitoring() })
         root.addView(actionButton("立即恢复亮度") { restoreNow() })
         root.addView(TextView(this).apply {
-            text = "新版改用 Android 官方 UsageStatsManager 前台事件，不再解析 EventLog 标签。执行复制的命令后回到这里启动监听。"
+            text = "使用前台切换事件和最近使用记录识别当前 APP；系统 APP、桌面和 PageGate 不会降低亮度。"
             textSize = 13f
             setTextColor(Color.GRAY)
             setPadding(0, dp(16), 0, 0)

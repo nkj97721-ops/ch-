@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151241
+package com.nkj97721.pagegate.d202612151354
 
 import android.app.AppOpsManager
 import android.app.Notification
@@ -31,15 +31,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class AppMonitorService : Service() {
     companion object {
-        const val ACTION_STOP = "com.nkj97721.pagegate.d202612151241.STOP"
-        const val ACTION_RESTORE = "com.nkj97721.pagegate.d202612151241.RESTORE"
+        const val ACTION_STOP = "com.nkj97721.pagegate.d202612151354.STOP"
+        const val ACTION_RESTORE = "com.nkj97721.pagegate.d202612151354.RESTORE"
         private const val CHANNEL_ID = "pagegate_monitor"
         private const val NOTIFICATION_ID = 1241
         private const val PREFS = "pagegate_monitor_state"
         private const val KEY_RUNNING = "running"
         private const val KEY_ERROR = "last_error"
         private const val KEY_LAST_PACKAGE = "last_package"
-        private const val POLL_INTERVAL_MS = 120L
+        private const val POLL_INTERVAL_MS = 180L
+        private const val STATS_SCAN_INTERVAL_MS = 700L
+        private const val STATS_LOOKBACK_MS = 24L * 60L * 60L * 1_000L
         private const val QUERY_OVERLAP_MS = 5_000L
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
     }
@@ -155,28 +157,59 @@ class AppMonitorService : Service() {
         readerThread = Thread({
             val usageStats = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
             val seenEvents = LinkedHashSet<String>()
+            var lastStatsScanAt = 0L
             while (readerRunning.get()) {
                 try {
                     val now = System.currentTimeMillis()
-                    val begin = maxOf(monitorStartedAt - 100L, now - QUERY_OVERLAP_MS)
+                    val begin = maxOf(monitorStartedAt - 1_000L, now - QUERY_OVERLAP_MS)
                     val events = usageStats.queryEvents(begin, now)
                     val event = UsageEvents.Event()
+                    var newestPackage: String? = null
+                    var newestTimestamp = 0L
                     while (readerRunning.get() && events != null && events.hasNextEvent()) {
                         events.getNextEvent(event)
-                        if (event.timeStamp < monitorStartedAt) continue
+                        if (event.timeStamp < monitorStartedAt - 1_000L) continue
                         val type = event.eventType
                         if (type != UsageEvents.Event.ACTIVITY_RESUMED &&
                             type != UsageEvents.Event.MOVE_TO_FOREGROUND) continue
                         val foregroundPackage = event.packageName ?: continue
-                        val fingerprint = event.timeStamp.toString() + "|" + foregroundPackage + "|" + (event.className ?: "") + "|" + type
+                        val fingerprint = event.timeStamp.toString() + "|" + foregroundPackage + "|" +
+                            (event.className ?: "") + "|" + type
                         if (!seenEvents.add(fingerprint)) continue
-                        if (seenEvents.size > 512) {
+                        if (event.timeStamp >= newestTimestamp) {
+                            newestTimestamp = event.timeStamp
+                            newestPackage = foregroundPackage
+                        }
+                        if (seenEvents.size > 1_024) {
                             val iterator = seenEvents.iterator()
-                            repeat(256) {
+                            repeat(512) {
                                 if (iterator.hasNext()) { iterator.next(); iterator.remove() }
                             }
                         }
-                        mainHandler.post { handleForegroundPackage(foregroundPackage) }
+                    }
+                    newestPackage?.let { detected ->
+                        mainHandler.post { handleForegroundPackage(detected) }
+                    }
+
+                    // Fallback for OEM builds that delay or omit individual foreground events.
+                    if (now - lastStatsScanAt >= STATS_SCAN_INTERVAL_MS) {
+                        lastStatsScanAt = now
+                        val stats = usageStats.queryUsageStats(
+                            UsageStatsManager.INTERVAL_DAILY,
+                            maxOf(monitorStartedAt - 2_000L, now - STATS_LOOKBACK_MS),
+                            now
+                        )
+                        val latest = stats
+                            ?.asSequence()
+                            ?.filter {
+                                it.lastTimeUsed >= monitorStartedAt - 1_000L &&
+                                    it.lastTimeUsed <= now + 1_000L &&
+                                    it.packageName.isNotBlank()
+                            }
+                            ?.maxByOrNull { it.lastTimeUsed }
+                        latest?.packageName?.let { detected ->
+                            mainHandler.post { handleForegroundPackage(detected) }
+                        }
                     }
                     Thread.sleep(POLL_INTERVAL_MS)
                 } catch (security: SecurityException) {
@@ -196,7 +229,16 @@ class AppMonitorService : Service() {
         if (newPackage == lastForegroundPackage) return
         lastForegroundPackage = newPackage
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAST_PACKAGE, newPackage).apply()
-        if (newPackage == packageName || newPackage == homePackage || newPackage == SYSTEM_UI_PACKAGE) return
+
+        // System apps and PageGate never trigger dimming. Leaving a third-party app
+        // for a system app, the launcher, or PageGate restores the saved brightness.
+        if (isSystemOrPageGatePackage(newPackage)) {
+            if (brightnessDimmed || BrightnessController.hasPendingRestore(this)) {
+                brightnessDimmed = true
+                restoreAndHideButton()
+            }
+            return
+        }
 
         if (brightnessDimmed || BrightnessController.hasPendingRestore(this)) {
             brightnessDimmed = true
@@ -211,7 +253,22 @@ class AppMonitorService : Service() {
         brightnessDimmed = true
         showRestoreButton()
         saveError("")
-        updateNotification("已检测到应用：$newPackage，等待手动恢复")
+        updateNotification("已检测到第三方应用：$newPackage，亮度已降低")
+    }
+
+    private fun isSystemOrPageGatePackage(candidate: String): Boolean {
+        if (candidate == packageName || candidate == homePackage ||
+            candidate == SYSTEM_UI_PACKAGE || candidate == "android") return true
+        return try {
+            val info = packageManager.getApplicationInfo(candidate, 0)
+            (info.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+                android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+        } catch (_: Exception) {
+            candidate.startsWith("com.android.") ||
+                candidate.startsWith("com.miui.") ||
+                candidate.startsWith("com.xiaomi.") ||
+                candidate.startsWith("android.")
+        }
     }
 
     private fun showRestoreButton() {
@@ -224,11 +281,11 @@ class AppMonitorService : Service() {
         }
         val button = TextView(this).apply {
             text = "恢复亮度"
-            textSize = 15f
+            textSize = 30f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(12), dp(24), dp(12))
+            setPadding(dp(48), dp(24), dp(48), dp(24))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(28).toFloat()
@@ -245,8 +302,8 @@ class AppMonitorService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = dp(88)
+            gravity = Gravity.CENTER
+            y = 0
         }
         try {
             windowManager.addView(button, params)
