@@ -107,6 +107,7 @@ class AppMonitorService : Service() {
         }
 
         if (!hasUsageAccess()) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RUNNING, false).apply()
             saveError("缺少使用情况访问权限：请重新执行 ADB 授权命令")
             updateNotification("缺少 GET_USAGE_STATS 授权")
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -114,6 +115,7 @@ class AppMonitorService : Service() {
             return START_NOT_STICKY
         }
         if (!BrightnessController.hasWriteSettingsPermission(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RUNNING, false).apply()
             saveError("缺少修改系统亮度权限")
             updateNotification("缺少 WRITE_SETTINGS 授权")
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -121,6 +123,7 @@ class AppMonitorService : Service() {
             return START_NOT_STICKY
         }
         if (!Settings.canDrawOverlays(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RUNNING, false).apply()
             saveError("缺少显示恢复按钮的悬浮窗权限")
             updateNotification("缺少 SYSTEM_ALERT_WINDOW 授权")
             stopForeground(STOP_FOREGROUND_REMOVE)
