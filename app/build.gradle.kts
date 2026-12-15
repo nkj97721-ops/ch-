@@ -11,7 +11,7 @@ android {
         applicationId = "com.nkj97721.pagegate.d202612151218"
         minSdk = 29
         targetSdk = 35
-        versionCode = 202612151218
+        versionCode = 26121512
         versionName = "2026.12.15.1218"
     }
 
