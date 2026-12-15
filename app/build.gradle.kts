@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.nkj97721.framedimmer"
+    namespace = "com.nkj97721.pagegate.d202612151157"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nkj97721.framedimmer"
+        applicationId = "com.nkj97721.pagegate.d202612151157"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 202612151
+        versionName = "2026.12.15.1157"
     }
 
     compileOptions {
