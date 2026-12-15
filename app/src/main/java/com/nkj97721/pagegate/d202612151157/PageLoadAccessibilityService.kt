@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151157
+package com.nkj97721.pagegate.d202612151218
 
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
@@ -8,16 +8,18 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Uses accessibility window events as a proxy for an app/page becoming stable.
- * It never reads view text, screenshots, or the accessibility node tree.
+ * Monitors accessibility events from all packages.
+ *
+ * packageNames is intentionally not restricted in the XML metadata. The service
+ * does not inspect node trees, text, screenshots, or app content.
  */
 class PageLoadAccessibilityService : AccessibilityService() {
     companion object {
-        // "Loaded" means no window/content event for this interval, not a
-        // guarantee that an app's network or internal work has fully completed.
+        // A quiet interval is only a UI-stability heuristic, not a network-load signal.
         private const val QUIET_WINDOW_MS = 850L
         private const val MAX_DIM_MS = 6_000L
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
@@ -25,6 +27,7 @@ class PageLoadAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var homePackage: String? = null
+    private var imePackage: String? = null
     private var activePackage: String? = null
     private var lastSettledPackage: String? = null
     private var dimStartedAt = 0L
@@ -47,14 +50,16 @@ class PageLoadAccessibilityService : AccessibilityService() {
         // Recover a snapshot left by a previous process/service instance.
         BrightnessController.restore(this)
 
-        homePackage = packageManager.resolveActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-            0
-        )?.activityInfo?.packageName
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        homePackage = packageManager.resolveActivity(homeIntent, 0)?.activityInfo?.packageName
+        imePackage = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.DEFAULT_INPUT_METHOD
+        )?.substringBefore('/')
 
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(screenReceiver, filter)
@@ -65,24 +70,35 @@ class PageLoadAccessibilityService : AccessibilityService() {
         if (event == null) return
 
         val eventPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val isWindowStateChange = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 
-        // Do not dim the controller app, launcher, or system UI overlays.
-        if (eventPackage == packageName ||
-            eventPackage == homePackage ||
-            eventPackage == SYSTEM_UI_PACKAGE
-        ) {
-            if (eventPackage == packageName || eventPackage == homePackage) {
+        // These are infrastructure surfaces, not the app page being measured.
+        // Other Android/system apps are deliberately NOT excluded.
+        when (eventPackage) {
+            packageName -> {
                 restoreCycle()
+                return
             }
-            return
+            homePackage -> {
+                if (isWindowStateChange) restoreCycle()
+                return
+            }
+            SYSTEM_UI_PACKAGE -> {
+                if (isWindowStateChange) restoreCycle()
+                return
+            }
+            imePackage -> return
         }
 
         when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+            // The app's visible UI section changed. This is the primary start signal.
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 beginOrContinuePageCycle(eventPackage)
             }
 
+            // Only changes from the currently active app can extend its loading window.
+            // A content event from a different package may identify a newly foreground app,
+            // but content noise from the already-settled app will not repeatedly dim it.
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 when {
                     dimmed && eventPackage == activePackage -> scheduleQuietRestore()
