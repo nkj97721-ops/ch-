@@ -1,30 +1,40 @@
-# PageGate-202612151218
+# PageGate-202612151228
 
-A lightweight Android app that listens for accessibility window events from all packages, temporarily lowers system brightness while a newly opened app window is changing, then restores the exact previous brightness after the current app's events become quiet.
+PageGate lowers system brightness when another app is resumed to the foreground. It keeps the display dimmed until the user taps a floating "恢复亮度" button. Successful restoration removes the button immediately.
 
-## Listening scope
+## Runtime permissions
 
-- No \`packageNames\` allowlist is configured: Android delivers events from all packages.
-- Third-party apps and ordinary Android system apps are both eligible.
-- Only PageGate itself, the resolved home launcher, Android System UI, and the currently configured input method are excluded from page detection.
-- \`TYPE_WINDOWS_CHANGED\` is not used as an app-navigation signal because it describes system-window collection changes (such as windows being added, removed, resized, or reordered), not reliably a page transition.
+After installing the APK, use a separate ADB-shell-capable app (for example, one running commands through Shizuku) and execute:
 
-## Mechanism
+\`\`\`sh
+pm grant com.nkj97721.pagegate.d202612151228 android.permission.READ_LOGS
+appops set com.nkj97721.pagegate.d202612151228 WRITE_SETTINGS allow
+appops set com.nkj97721.pagegate.d202612151228 SYSTEM_ALERT_WINDOW allow
+\`\`\`
 
-This build uses Android AccessibilityService. It does not read accessibility node trees or page text, capture screenshots, or upload screen data.
+Return to PageGate and tap "启动自动监听".
 
-1. A window-state change from an app starts a dim cycle and saves the original brightness value and mode.
-2. The app switches to manual brightness and sets the value to 1/255.
-3. Content-change events from the active app reset the quiet timer.
-4. After 850 ms without relevant events, the original brightness is restored.
-5. A 6-second maximum dim interval prevents continuous updates from keeping brightness at minimum indefinitely.
-6. Screen-off, service interruption/destruction, app launch, or device reboot also attempts restoration.
+- \`READ_LOGS\` is used only with Android's \`EventLog\` API and only for the ActivityManager/WindowManager activity-resume event tags. The app does not read main/system log buffers.
+- \`WRITE_SETTINGS\` saves and restores the brightness value and brightness mode.
+- \`SYSTEM_ALERT_WINDOW\` displays the one-tap restore button over other apps.
+- A foreground service keeps the event reader alive while monitoring is enabled.
+
+## Behavior
+
+1. The first foreground-resume event from a different app triggers dimming to brightness 1/255.
+2. The original brightness value and automatic/manual mode are saved before dimming.
+3. A floating button stays visible; app switching does not automatically restore brightness.
+4. Tapping the button restores the saved value and mode. The button is removed only after restoration succeeds.
+5. Screen-off and explicit "停止监听并恢复亮度" are safety exits that restore brightness.
+6. A reboot receiver attempts to restore any saved brightness snapshot.
+
+The event reader checks the Android event-log buffer for new app-resume events at a short interval. This is necessary because the public EventLog API exposes snapshot reads rather than a streaming listener. The interval is 180 ms; this is event-buffer monitoring, not repeated permission polling.
 
 ## Limitations
 
-Android does not provide a universal callback for every app's network loading or internal rendering completion. Accessibility events describe UI/window changes only. The 850 ms quiet interval is a heuristic, not proof that the page is fully loaded. Some games, video surfaces, canvas/custom-rendered screens, secure content, or apps exposing few accessibility events may not report useful changes. The service callback also arrives after a UI/window change and cannot guarantee dimming before the first frame.
+Android/OEM builds can change or suppress ActivityManager/WindowManager event tags. If the device does not emit the expected activity-resume events, the monitor cannot detect every launch. This must be verified on the target phone. Battery-management software can also stop long-running background services; keep the foreground-service notification enabled and exempt PageGate from aggressive battery restrictions if needed.
 
-The service must be enabled manually in Android Accessibility settings, and Modify system settings must be granted separately.
+The app does not become UID 2000 (ADB shell). The separate command-line app grants only the listed permissions/AppOps to PageGate.
 
 ## Build
 
@@ -33,4 +43,4 @@ The service must be enabled manually in Android Accessibility settings, and Modi
 - Gradle 8.9
 - Minimum Android 10 (API 29)
 
-GitHub Actions builds the debug APK and uploads it as \`pagegate-202612151218-debug\`.
+GitHub Actions builds \`pagegate-202612151228-debug\`.
