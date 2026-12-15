@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151157
+package com.nkj97721.pagegate.d202612151218
 
 import android.app.Activity
 import android.content.Intent
@@ -19,7 +19,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // If the accessibility service is off, restore any snapshot left behind.
         if (!BrightnessController.isAccessibilityServiceEnabled(this)) {
             BrightnessController.restore(this)
         }
@@ -37,7 +36,7 @@ class MainActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "PageGate-202612151157"
+            text = "PageGate-202612151218"
             textSize = 23f
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(18))
@@ -45,7 +44,7 @@ class MainActivity : Activity() {
         root.addView(title)
 
         val description = TextView(this).apply {
-            text = "打开其他 APP 时尝试把屏幕亮度降到最低；窗口和页面内容连续 850ms 没有变化后恢复原亮度。\n\n这是一种页面稳定判断，不代表 APP 内部网络加载已完成。单次降亮最长 6 秒，避免亮度长时间停留在最低。"
+            text = "监听所有应用的窗口状态变化（不按系统/第三方分类）。打开其他 APP 时尝试把屏幕亮度降到最低；当前 APP 的页面内容连续 850ms 没有变化后恢复原亮度。桌面、系统界面和输入法不作为页面处理对象。\\n\\n这是一种页面稳定判断，不代表 APP 内部网络加载已完成。单次降亮最长 6 秒，避免亮度长时间停留在最低。"
             textSize = 15f
             setTextColor(Color.LTGRAY)
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -86,7 +85,7 @@ class MainActivity : Activity() {
         })
 
         val note = TextView(this).apply {
-            text = "无需屏幕录制权限。只监听窗口事件，不读取页面文字，不截屏。"
+            text = "无需屏幕录制权限。监听所有应用的窗口事件；不读取页面文字，不截屏。"
             textSize = 13f
             setTextColor(Color.GRAY)
             setPadding(0, dp(18), 0, 0)
@@ -113,11 +112,11 @@ class MainActivity : Activity() {
         status.text = buildString {
             append("无障碍服务：")
             append(if (accessibilityEnabled) "已启用" else "未启用")
-            append("\n修改系统亮度：")
+            append("\\n修改系统亮度：")
             append(if (writeEnabled) "已授权" else "未授权")
-            append("\n自动恢复记录：")
+            append("\\n自动恢复记录：")
             append(if (BrightnessController.hasPendingRestore(this@MainActivity)) "存在" else "无")
-            append("\n\n")
+            append("\\n\\n")
             append(
                 if (accessibilityEnabled && writeEnabled) {
                     "已具备运行条件"
