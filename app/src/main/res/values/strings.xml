@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="page_load_service_description">监听页面窗口变化，在页面暂时稳定后恢复屏幕亮度。</string>
-</resources>
