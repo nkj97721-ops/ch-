@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.nkj97721.pagegate.d202612151218"
+    namespace = "com.nkj97721.pagegate.d202612151228"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nkj97721.pagegate.d202612151218"
+        applicationId = "com.nkj97721.pagegate.d202612151228"
         minSdk = 29
         targetSdk = 35
-        versionCode = 26121512
-        versionName = "2026.12.15.1218"
+        versionCode = 26121528
+        versionName = "2026.12.15.1228"
     }
 
     compileOptions {
