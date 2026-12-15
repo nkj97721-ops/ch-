@@ -94,6 +94,25 @@ class AppMonitorService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RESTORE -> {
+                try {
+                    createNotificationChannel()
+                    val notification = buildNotification("正在监听应用启动事件")
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(KEY_RUNNING, true)
+                        .apply()
+                    startEventReader()
+                } catch (error: Exception) {
+                    saveError("恢复监听服务失败：" + (error.message ?: error.javaClass.simpleName))
+                }
                 mainHandler.post { restoreAndHideButton() }
                 return START_STICKY
             }
@@ -242,7 +261,7 @@ class AppMonitorService : Service() {
             null -> emptyList()
             else -> listOf(data)
         }
-        val componentPattern = Regex("([A-Za-z0-9_]+(?:\\\\.[A-Za-z0-9_]+)+)/")
+        val componentPattern = Regex("([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)/")
         for (value in values) {
             val text = value as? String ?: continue
             val match = componentPattern.find(text) ?: continue
