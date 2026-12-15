@@ -2,9 +2,16 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
-        android:label="PageGate-202612151157"
+        android:label="PageGate-202612151218"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
@@ -18,7 +25,7 @@
 
         <service
             android:name=".PageLoadAccessibilityService"
-            android:label="PageGate-202612151157"
+            android:label="PageGate-202612151218"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
