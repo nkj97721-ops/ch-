@@ -3,14 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.nkj97721.pagegate.d202612151354"
+    namespace = "com.nkj97721.pagegate.d202612151303"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.nkj97721.pagegate.d202612151354"
+        applicationId = "com.nkj97721.pagegate.d202612151303"
         minSdk = 29
         targetSdk = 35
-        versionCode = 26121554
-        versionName = "2026.12.15.1354"
+        versionCode = 26121503
+        versionName = "2026.12.15.1303"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

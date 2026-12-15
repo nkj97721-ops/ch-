@@ -13,7 +13,9 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
     </queries>
-    <application android:allowBackup="false" android:label="PageGate-202612151354"
+    <application
+        android:allowBackup="false"
+        android:label="PageGate-202612151303"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -21,13 +23,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service android:name=".AppMonitorService" android:enabled="true" android:exported="false"
+        <service
+            android:name=".AppMonitorService"
+            android:enabled="true"
+            android:exported="false"
             android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Monitors UsageStatsManager foreground activity events and presents a user-controlled brightness restore button." />
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitors foreground application events, automatically adjusts screen brightness, and presents a user-controlled restore overlay." />
         </service>
-        <receiver android:name=".BrightnessRecoveryReceiver" android:enabled="true" android:exported="false">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        <receiver
+            android:name=".BrightnessRecoveryReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

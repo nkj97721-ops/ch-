@@ -1,4 +1,4 @@
-package com.nkj97721.pagegate.d202612151354
+package com.nkj97721.pagegate.d202612151303
 
 import android.Manifest
 import android.app.Activity
@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -27,24 +28,28 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.BLACK
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = 0
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(24))
             setBackgroundColor(Color.BLACK)
         }
+
         root.addView(TextView(this).apply {
-            text = "PageGate-202612151354"
+            text = "PageGate-202612151303"
             textSize = 24f
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(18))
         })
+
         root.addView(TextView(this).apply {
-            text = "仅第三方 APP 自动降低亮度。系统 APP 和 PageGate 不降低亮度；离开第三方 APP 切回系统 APP 或 PageGate 时自动恢复。恢复按键放在屏幕正中间，尺寸扩大一倍。"
+            text = "打开第三方 APP 时自动降低亮度；退出第三方 APP 回到系统应用、桌面或 PageGate 时恢复原亮度。恢复亮度按键是悬浮窗，会显示在其他 APP 上方并位于屏幕正中央。"
             textSize = 15f
             setTextColor(Color.LTGRAY)
             setLineSpacing(dp(5).toFloat(), 1f)
         })
+
         status = TextView(this).apply {
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -53,15 +58,18 @@ class MainActivity : Activity() {
         }
         root.addView(status)
         root.addView(actionButton("复制 ADB 授权命令") { copyGrantCommands() })
+        root.addView(actionButton("打开悬浮窗授权设置") { openOverlaySettings() })
         root.addView(actionButton("启动自动监听") { startMonitoring() })
         root.addView(actionButton("停止监听并恢复亮度") { stopMonitoring() })
         root.addView(actionButton("立即恢复亮度") { restoreNow() })
+
         root.addView(TextView(this).apply {
-            text = "使用前台切换事件和最近使用记录识别当前 APP；系统 APP、桌面和 PageGate 不会降低亮度。"
+            text = "前台判断只采用 Android 应用切换事件，不再用最近使用记录覆盖真正的前台 APP，避免误把 PageGate 当成当前应用。"
             textSize = 13f
             setTextColor(Color.GRAY)
             setPadding(0, dp(16), 0, 0)
         })
+
         setContentView(root)
         requestNotificationPermissionIfNeeded()
         updateStatus()
@@ -92,6 +100,19 @@ class MainActivity : Activity() {
         Toast.makeText(this, "ADB 授权命令已复制，请到命令行 APP 执行", Toast.LENGTH_LONG).show()
     }
 
+    private fun openOverlaySettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (error: Exception) {
+            Toast.makeText(this, "无法打开悬浮窗授权页：" + (error.message ?: ""), Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun startMonitoring() {
         val missing = buildList {
             if (!hasUsageAccess()) add("使用情况访问")
@@ -99,32 +120,50 @@ class MainActivity : Activity() {
             if (!Settings.canDrawOverlays(this@MainActivity)) add("悬浮窗")
         }
         if (missing.isNotEmpty()) {
-            Toast.makeText(this, "还缺少授权：" + missing.joinToString("、") + "。请重新执行 ADB 命令。", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "还缺少授权：" + missing.joinToString("、") + "。请打开对应设置或重新执行 ADB 命令。",
+                Toast.LENGTH_LONG
+            ).show()
             updateStatus()
             return
         }
+
         try {
             val intent = Intent(this, AppMonitorService::class.java)
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
             Toast.makeText(this, "自动监听已启动", Toast.LENGTH_SHORT).show()
         } catch (error: Exception) {
-            Toast.makeText(this, "启动失败：" + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "启动失败：" + (error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG
+            ).show()
         }
         updateStatus()
     }
 
     private fun stopMonitoring() {
-        startService(Intent(this, AppMonitorService::class.java).apply { action = AppMonitorService.ACTION_STOP })
+        startService(Intent(this, AppMonitorService::class.java).apply {
+            action = AppMonitorService.ACTION_STOP
+        })
         updateStatus()
     }
 
     private fun restoreNow() {
-        val running = getSharedPreferences("pagegate_monitor_state", MODE_PRIVATE).getBoolean("running", false)
+        val running = getSharedPreferences("pagegate_monitor_state", MODE_PRIVATE)
+            .getBoolean("running", false)
         if (running) {
-            startService(Intent(this, AppMonitorService::class.java).apply { action = AppMonitorService.ACTION_RESTORE })
+            startService(Intent(this, AppMonitorService::class.java).apply {
+                action = AppMonitorService.ACTION_RESTORE
+            })
         } else {
             val restored = BrightnessController.restore(this)
-            Toast.makeText(this, if (restored) "亮度已恢复或无需恢复" else "恢复失败，请检查授权", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                if (restored) "亮度已恢复或无需恢复" else "恢复失败，请检查授权",
+                Toast.LENGTH_LONG
+            ).show()
         }
         updateStatus()
     }
@@ -137,20 +176,33 @@ class MainActivity : Activity() {
         val running = prefs.getBoolean("running", false)
         val error = prefs.getString("last_error", "").orEmpty()
         val lastPackage = prefs.getString("last_package", "").orEmpty()
+
         status.text = buildString {
-            append("应用前台事件访问："); append(if (usage) "已授权" else "未授权")
-            append("\n修改系统亮度："); append(if (write) "已授权" else "未授权")
-            append("\n显示恢复按钮："); append(if (overlay) "已授权" else "未授权")
-            append("\n自动监听："); append(if (running) "运行中" else "未启动")
-            if (lastPackage.isNotBlank()) { append("\n最近识别到："); append(lastPackage) }
-            if (error.isNotBlank()) { append("\n状态："); append(error) }
+            append("应用前台事件访问：")
+            append(if (usage) "已授权" else "未授权")
+            append("\\n修改系统亮度：")
+            append(if (write) "已授权" else "未授权")
+            append("\\n显示其他 APP 上层悬浮按键：")
+            append(if (overlay) "已授权" else "未授权")
+            append("\\n自动监听：")
+            append(if (running) "运行中" else "未启动")
+            if (lastPackage.isNotBlank()) {
+                append("\\n最近识别到：")
+                append(lastPackage)
+            }
+            if (error.isNotBlank()) {
+                append("\\n状态：")
+                append(error)
+            }
         }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1241)
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1303)
+        }
     }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
@@ -159,9 +211,13 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
         }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 }
